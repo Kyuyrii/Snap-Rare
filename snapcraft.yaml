@@ -23,12 +23,12 @@ icon: Rare.svg
 apps:
   rare:
     command-chain: [define-variables]
-    command: Rare-1.12.0.237-x86_64-linux/Rare.bin
+    command: usr/bin/rare
     desktop: rare.desktop
     common-id: io.github.dummerle.rare
     environment:
       HOME: $SNAP_USER_COMMON
-      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3/dist-packages:$PYTHONPATH
+      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/kf6/usr/lib/python3/dist-packages
       BWRAP: $SNAP/bin/bwrap
       PRESSURE_VESSEL_BWRAP: $SNAP/bin/bwrap
       PROTONFIXES_DISABLE: "1"
@@ -47,10 +47,10 @@ apps:
       - umu-support
   dot-local-share-applications:
     command-chain: [define-variables]
-    command: usr/bin/leyline-weaver --terminal --noconfirm
+    command: bin/leyline-weaver --terminal --noconfirm
     environment:
       HOME: $SNAP_USER_COMMON
-      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3/dist-packages:$PYTHONPATH
+      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/kf6/usr/lib/python3/dist-packages
       LEYLINE_DEST: $SNAP_USER_COMMON/.local/share
     extensions: [kde-neon-6]
 
@@ -70,6 +70,8 @@ layout:
     symlink: $SNAP/winehq-stable/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib
   /usr/lib/mangohud:
     symlink: $SNAP/usr/lib/mangohud
+  /usr/bin/python3:
+    symlink: $SNAP/usr/bin/python3
 
 lint:
   ignore:
@@ -78,24 +80,34 @@ lint:
 
 parts:
   rare-app:
-    plugin: dump
-    source: https://github.com/RareDevs/Rare/releases/download/1.12.0.237/Rare-1.12.0.237-x86_64-linux.zip
-    build-packages: [curl]
+    plugin: nil
+    source: https://github.com/RareDevs/Rare.git
+    source-tag: $SNAPCRAFT_PROJECT_VERSION
+    build-snaps:
+      - kde-pyside6-core26-sdk
+    build-packages:
+      - git
+      - python3-pip
+      - python3-setuptools
+      - python3-setuptools-scm
+      - python3-wheel
+      - curl
     override-build: |
-      craftctl default
+      sed -i '/PySide6-Essentials/d' pyproject.toml
+      pip install --break-system-packages uv_build
+      DEB_PYTHON_INSTALL_LAYOUT=deb pip install --root="$CRAFT_PART_INSTALL" --prefix="/usr" --break-system-packages --no-build-isolation .
       curl -o $CRAFT_PART_INSTALL/rare.desktop https://raw.githubusercontent.com/RareDevs/Rare/refs/heads/main/packaging/rare.desktop
 
   leyline-weaver:
     after: [rare-app]
     plugin: dump
     source: https://github.com/Kyuyrii/Leyline-Weaver.git
-    stage-packages:
-      - python3-jeepney
+    stage-packages: [python3-jeepney]
     organize:
-      leyline-weaver: usr/bin/leyline-weaver
+      leyline-weaver: bin/leyline-weaver
       LICENSE: meta/LICENSE-Leyline-Weaver
     prime:
-      - usr/bin/leyline-weaver
+      - bin/leyline-weaver
       - meta/LICENSE-Leyline-Weaver
       - usr/lib/python3/dist-packages
 
@@ -124,7 +136,15 @@ parts:
       - usr/lib/mangohud
       - usr/share
 
+  python-binary:
+    after: [mangohud]
+    plugin: nil
+    stage-packages:
+      - python3
+      - python3-minimal
+    prime: [usr/bin/python3, usr/bin/python3.14]
+
   other-files:
-    after: [leyline-weaver]
+    after: [python-binary]
     plugin: dump
     source: ./other-files
